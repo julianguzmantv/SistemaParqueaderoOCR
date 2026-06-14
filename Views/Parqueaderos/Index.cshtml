@@ -1,0 +1,572 @@
+@{
+    ViewData["Title"] = "Parqueaderos";
+}
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 text-gray-800">Parqueaderos</h1>
+        <div>
+            <a asp-action="Crear" class="btn btn-primary me-2">
+                <i class="fas fa-plus"></i> Nuevo Parqueadero
+            </a>
+            <a asp-controller="Dashboard" asp-action="Index" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered" id="parqueaderosTable" width="100%" cellspacing="0">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Dirección</th>
+                            <th>Ocupación</th>
+                            @if (User.IsInRole("SuperUsuario")) {
+                                <th>Empresa</th>
+                            }
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Modal para gestión de pisos y zonas -->
+<div class="modal fade" id="modalPisos" tabindex="-1" aria-labelledby="modalPisosLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalPisosLabel">Gestión de Pisos y Zonas</h5>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-primary" id="btnAgregarPiso" onclick="eventButtonAgregarPiso(event)">
+                        <i class="fas fa-plus"></i> Agregar Piso
+                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <ul id="pisos" class="list-group"></ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@await Html.PartialAsync("Zonas")
+
+<!-- Modal para agregar Zonas -->
+<div class="modal fade" id="modalZonas" tabindex="-1" aria-labelledby="modalZonasLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalZonasLabel">Agregar Zona</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formAgregarZona">
+                    <input type="hidden" id="" />
+                    <div class="mb-3">
+                        <label for="codigo" class="form-label">Código</label>
+                        <input type="text" class="form-control" id="codigo" name="codigo" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="nombre" class="form-label">Nombre</label>
+                        <input type="text" class="form-control" id="nombre" name="nombre" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="tipoVehiculo" class="form-label">Tipo de vehículo</label>
+                        <select id="tipoVehiculo" class="form-select">
+                            <option value="0">Moto</option>
+                            <option value="1">Auto</option>
+                            <option value="2">Camioneta</option>
+                            <option value="3">Camión</option>
+                        </select>
+                    </div>
+                    <div class="d-flex justify-content-end">
+                        <button type="button" class="btn btn-secondary me-2" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Agregar Zona</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para editar Zona -->
+<div class="modal fade" id="modalEditarZona" tabindex="-1" aria-labelledby="modalEditarZonaLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalEditarZonaLabel">Editar Zona</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formEditarZona">
+                    <input type="hidden" id="editarZonaId" />
+                    <input type="hidden" id="editarPisoId" />
+                    <div class="mb-3">
+                        <label for="editarCodigo" class="form-label">Código</label>
+                        <input type="text" class="form-control" id="editarCodigo" name="editarCodigo" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="editarNombre" class="form-label">Nombre</label>
+                        <input type="text" class="form-control" id="editarNombre" name="editarNombre" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="editarTipoVehiculo" class="form-label">Tipo de vehículo</label>
+                        <select id="editarTipoVehiculo" class="form-select">
+                            <option value="0">Moto</option>
+                            <option value="1">Auto</option>
+                            <option value="2">Camioneta</option>
+                            <option value="3">Camión</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editarEstado" class="form-label">Estado</label>
+                        <select id="editarEstado" class="form-select">
+                            <option value="0">Libre</option>
+                            <option value="1">Ocupada</option>
+                            <option value="2">Reservada</option>
+                        </select>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <button type="button" id="btnEliminarZona" class="btn btn-danger">Eliminar Zona</button>
+                        <div>
+                            <button type="button" class="btn btn-secondary me-2" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">Guardar</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let listaPisos;
+        let parqueaderoId;
+        let tipoVehiculo = {
+            0 : 'Moto',
+            1 : 'Auto',
+            2 : 'Camioneta',
+            3 : 'Camión'
+        };
+        let estadoPlaza = {
+            0 : 'Libre',
+            1 : 'Ocupada',
+            2 : 'Reservada'
+        };
+
+        function eventButtonPisosZonas(event) {
+            let button = $(event.target);
+            parqueaderoId = $(button).closest('button').data('parqueadero-id');
+            // Expose selected parqueadero id globally so partial views/scripts can access it
+            window.currentParqueaderoId = parqueaderoId;
+            cargarPisos();
+        }
+
+        function eventButtonAgregarPiso(event) {
+            $.post(`/api/Pisos/${parqueaderoId}`, function (data) {
+                cargarPisos();
+            });
+        }
+
+        function cargarPisos() {
+            if (!listaPisos) {
+                listaPisos = $('#pisos');
+            }
+            listaPisos.empty();
+            $.get(`/api/Pisos/${parqueaderoId}`, function (data) {
+                data.forEach(piso => {
+                    let zonasAgrupadas = _.groupBy(piso.zonas, 'tipoVehiculo');
+                    let zonasMapeadas = Object.entries(zonasAgrupadas).map(([tipoVehiculo, zonas]) => ({
+                        tipoVehiculo: tipoVehiculo,
+                        zonas: zonas
+                    }));
+                    listaPisos.append(
+                        `<li class="list-group-item" data-piso-id="${piso.id}">
+                            Piso ${piso.numero}
+                            <button type="button" data-piso-id="${piso.id}" class="btn btn-secondary btn-sm float-end" data-bs-toggle="modal" data-bs-target="#modalZonas">
+                                <i class="fas fa-plus"></i> Agregar Zona
+                            </button>
+                            ${piso.numero > 1 ? `
+                                <button type="button" class="btn btn-danger btn-eliminar-piso" data-piso-id="${piso.id}">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            ` : ''}
+                            <div id="zonas-piso-${piso.id}" class="mt-2">
+                                ${piso.zonas.length === 0 
+                                    ? '<p class="text-muted">No hay zonas definidas</p>'
+                                    : `
+                                    <div class="zona-grupo">
+                                        ${zonasMapeadas.map(zona => `
+                                            <div class="card mb-2">
+                                                <div class="card-header py-1 px-2 bg-light">
+                                                    <strong>${tipoVehiculo[zona.tipoVehiculo]}</strong>
+                                                    <span class="badge bg-primary float-end">${zona.zonas.length} zonas</span>
+                                                </div>
+                                                <div class="card-body p-2">
+                                                    <div class="d-flex flex-wrap gap-2">
+                                                        ${zona.zonas.map(z => 
+                                                            `<span class="badge d-flex align-items-center ${z.estado === 0 ? 'bg-success' : z.estado === 1 ? 'bg-danger' : 'bg-warning text-dark'} cursor-pointer" 
+                                                                   data-bs-toggle="modal" 
+                                                                   data-bs-target="#modalEditarZona"
+                                                                   data-zona-id="${z.id}"
+                                                                   data-codigo="${z.codigo}"
+                                                                   data-nombre="${z.nombre}"
+                                                                   data-tipo-vehiculo="${z.tipoVehiculo}"
+                                                                   data-estado="${z.estado}">
+                                                                <i class="fas fa-parking me-1"></i>
+                                                                ${z.codigo} - ${z.nombre}
+                                                                <small class="ms-1">(${estadoPlaza[z.estado]})</small>
+                                                            </span>
+                                                        `).join('')}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        `).join('')}
+                                    </div>`
+                                }
+                            </div>
+                        </li>`
+                    );
+                });
+            }).fail(function(error) {
+                console.error('Error cargando pisos:', error);
+                listaPisos.html('<li class="list-group-item text-danger">Error al cargar los pisos</li>');
+                Swal.fire({
+                    title: 'Error',
+                    text: 'No se pudieron cargar los pisos. Intente recargar la página o contacte al administrador.',
+                    icon: 'error'
+                });
+                closeModalAndBackdrop('modalPisos');
+            });
+        }
+
+        $(document).on('click', '[data-bs-target="#modalEditarZona"]', function() {
+            const zonaId = $(this).data('zona-id');
+            const pisoId = $(this).closest('[data-piso-id]').data('piso-id');
+            
+            $('#editarZonaId').val(zonaId);
+            $('#editarPisoId').val(pisoId);
+            $('#editarCodigo').val($(this).data('codigo'));
+            $('#editarNombre').val($(this).data('nombre'));
+            $('#editarTipoVehiculo').val($(this).data('tipo-vehiculo'));
+            $('#editarEstado').val($(this).data('estado'));
+        });
+        
+        $('#formEditarZona').on('submit', function(e) {
+            e.preventDefault();
+            const zonaId = $('#editarZonaId').val();
+            const pisoId = $('#editarPisoId').val();
+            const formData = {
+                Id: zonaId,
+                PisoId: pisoId,
+                Codigo: $('#editarCodigo').val(),
+                Nombre: $('#editarNombre').val(),
+                TipoVehiculo: parseInt($('#editarTipoVehiculo').val()),
+                Estado: parseInt($('#editarEstado').val())
+            }
+
+            $('#formEditarZona')[0].reset();
+            
+            $.ajax({
+                url: `/api/Zonas/${zonaId}`,
+                type: 'PUT',
+                contentType: 'application/json',
+                data: JSON.stringify(formData),
+                success: function(response) {
+                    const editarEl = document.getElementById('modalEditarZona');
+                    const instanciaEditar = bootstrap.Modal.getInstance(editarEl) || new bootstrap.Modal(editarEl);
+                    instanciaEditar.hide();
+                    cargarPisos();
+                    const pisosEl = document.getElementById('modalPisos');
+                    const instanciaPisos = bootstrap.Modal.getInstance(pisosEl) || new bootstrap.Modal(pisosEl);
+                    instanciaPisos.show();
+                },
+                error: function(error) {
+                    console.error('Error al actualizar la zona:', error);
+                }
+            });
+        });
+        
+        $('#btnEliminarZona').on('click', function() {
+            Swal.fire({
+                title: '¿Está seguro?',
+                text: '¿Desea eliminar la zona?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const zonaId = $('#editarZonaId').val();
+                    
+                    $.ajax({
+                        url: `/api/Zonas/${zonaId}`,
+                        type: 'DELETE',
+                        success: function(response) {
+                            const editarEl = document.getElementById('modalEditarZona');
+                            const instanciaEditar = bootstrap.Modal.getInstance(editarEl) || new bootstrap.Modal(editarEl);
+                            instanciaEditar.hide();
+                            cargarPisos();
+                            const pisosEl = document.getElementById('modalPisos');
+                            const instanciaPisos = bootstrap.Modal.getInstance(pisosEl) || new bootstrap.Modal(pisosEl);
+                            instanciaPisos.show();
+                        },
+                        error: function(error) {
+                            console.error('Error al eliminar la zona:', error);
+                        }
+                    });
+                }
+            });
+        });
+
+        $('#modalZonas').on('show.bs.modal', function (event) {
+            var button = $(event.relatedTarget);
+            var pisoId = button.data('piso-id');
+            $('#formAgregarZona').data('piso-id', pisoId);
+        });
+
+        function validarFormulario() {
+            let valido = true;
+            $('.is-invalid').removeClass('is-invalid');
+            $('.invalid-feedback').remove();
+
+            const campos = [
+                { id: 'codigo', nombre: 'Código' },
+                { id: 'nombre', nombre: 'Nombre' },
+                { id: 'tipoVehiculo', nombre: 'Tipo de vehículo' }
+            ];
+
+            campos.forEach(campo => {
+                const $campo = $(`#${campo.id}`);
+                if (!$campo.val().trim()) {
+                    $campo.addClass('is-invalid');
+                    $campo.after(`<div class="invalid-feedback">El campo ${campo.nombre} es obligatorio</div>`);
+                    valido = false;
+                }
+            });
+
+            return valido;
+        }
+
+        $('#formAgregarZona').submit(function (event) {
+            event.preventDefault();
+            
+            if (!validarFormulario()) {
+                return false;
+            }
+
+            var zonaData = {
+                PisoId: $(this).data('piso-id'),
+                Codigo: $('#codigo').val().trim(),
+                Nombre: $('#nombre').val().trim(),
+                TipoVehiculo: parseInt($('#tipoVehiculo').val()) 
+            };
+
+            $('#formAgregarZona')[0].reset();
+            
+            $.ajax({
+                url: '/api/Zonas',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(zonaData),
+                success: function(data) {
+                    // Close modalZonas safely using Bootstrap 5 API
+                    const modalZonasEl = document.getElementById('modalZonas');
+                    if (modalZonasEl) {
+                        const instZ = bootstrap.Modal.getInstance(modalZonasEl) || new bootstrap.Modal(modalZonasEl);
+                        instZ.hide();
+                    }
+                    cargarPisos();
+                    // Show modalPisos safely using Bootstrap 5 API
+                    const modalPisosEl = document.getElementById('modalPisos');
+                    if (modalPisosEl) {
+                        const instP = bootstrap.Modal.getInstance(modalPisosEl) || new bootstrap.Modal(modalPisosEl);
+                        instP.show();
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('Error:', error);
+                    alert('Error al crear la zona: ' + (xhr.responseJSON?.mensaje || error));
+                }
+            });
+        });
+
+        $('input, select').blur(function() {
+            const $campo = $(this);
+            if (!$campo.val().trim()) {
+                $campo.addClass('is-invalid');
+                if ($campo.next('.invalid-feedback').length === 0) {
+                    const nombreCampo = $campo.attr('id');
+                    $campo.after(`<div class="invalid-feedback">El campo ${nombreCampo.charAt(0).toUpperCase() + nombreCampo.slice(1)} es obligatorio</div>`);
+                }
+            } else {
+                $campo.removeClass('is-invalid');
+                $campo.next('.invalid-feedback').remove();
+            }
+        });
+
+        $(document).ready(function () {
+            listaPisos = $('#pisos');
+            var isSuperUsuario = @Json.Serialize(User.IsInRole("SuperUsuario"));
+            var columns = [
+                { data: 'nombre' },
+                { data: 'direccion' },
+                { data: null, orderable: false, searchable: false, defaultContent: '', title: 'Ocupación', render: function() { return '<div class="ocupacion-cell">—</div>'; } }
+            ];
+
+            if (isSuperUsuario) {
+                columns.push({ data: 'empresa.nombre', defaultContent: '' });
+            }
+
+            columns.push({
+                data: 'id',
+                render: function (data) {
+                    return `
+                        <div class="btn-group" role="group">
+                            <a href="/Parqueaderos/Editar/${data}" class="btn btn-info btn-sm">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                            <a href="/Parqueaderos/Eliminar/${data}" class="btn btn-danger btn-sm">
+                                <i class="fas fa-trash"></i>
+                            </a>
+                            <button type="button" data-parqueadero-id="${data}" onclick="eventButtonPisosZonas(event)" class="btn btn-secondary btn-sm pisos-zonas" data-bs-toggle="modal" data-bs-target="#modalPisos">
+                                <i class="fas fa-layer-group"></i> 
+                            </button>
+                        </div>
+                    `;
+                }
+            });
+
+            $('#parqueaderosTable').DataTable({
+                ajax: {
+                    url: '/api/Parqueaderos',
+                    dataSrc: ''
+                },
+                columns: columns,
+                language: {
+                    url: '//cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
+                }
+            });
+
+            // After table draw, fetch ocupacion for visible parqueaderos and fill the ocupacion-cell
+            $('#parqueaderosTable').on('draw.dt', function () {
+                const table = $('#parqueaderosTable').DataTable();
+                const rows = table.rows({ page: 'current' }).nodes();
+                $(rows).each(function () {
+                    const row = this;
+                    const data = table.row(row).data();
+                    if (!data || !data.id) return;
+                    const cell = $(row).find('.ocupacion-cell');
+                    // show loading
+                    cell.html('<span class="text-muted">cargando...</span>');
+                    fetch(`/api/parqueaderos/${data.id}/ocupacion`)
+                        .then(r => {
+                            if (!r.ok) throw new Error('no data');
+                            return r.json();
+                        })
+                        .then(json => {
+                            const o = json.Ocupados ?? 0;
+                            const rsv = json.Reservados ?? 0;
+                            const d = json.Disponibles ?? 0;
+                            // small badges
+                            const html = `<span class="badge bg-danger">O ${o}</span> <span class="badge bg-primary">R ${rsv}</span> <span class="badge bg-success">D ${d}</span>`;
+                            cell.html(html);
+                        })
+                        .catch(() => {
+                            cell.html('<span class="text-muted">—</span>');
+                        });
+                });
+            });
+
+            const zonasEl = document.getElementById('modalZonas');
+            const instanciaZonas = bootstrap.Modal.getInstance(zonasEl) || new bootstrap.Modal(zonasEl);
+            instanciaZonas.hide();
+
+            $(document).on('click', '.btn-eliminar-piso', function() {
+                const pisoId = $(this).data('piso-id');
+                const pisoNumero = $(this).closest('li').find('span:first').text().replace('Piso ', '');
+                
+                Swal.fire({
+                    title: '¿Está seguro?',
+                    text: `¿Desea eliminar el Piso ${pisoNumero}? Esta acción no se puede deshacer.`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Sí, eliminar',
+                    cancelButtonText: 'Cancelar'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $.ajax({
+                            url: `/api/Pisos/${pisoId}`,
+                            type: 'DELETE',
+                            success: function(response) {
+                                cargarPisos();
+                                mostrarNotificacion('success', 'Éxito', 'Piso eliminado correctamente');
+                            },
+                            error: function(error) {
+                                console.error('Error al eliminar el piso:', error);
+                                mostrarNotificacion('error', 'Error', 'No se pudo eliminar el piso');
+                            }
+                        });
+                    }
+                });
+            });
+        });
+
+        // Ensure backdrop is always removed after any modal is hidden
+        $(document).on('hidden.bs.modal', '.modal', function () {
+            $('.modal-backdrop').remove();
+            $('body').removeClass('modal-open');
+            $('body').css('padding-right', '');
+        });
+
+        // Before any modal is hidden, blur focused element inside it to avoid aria-hidden focus warnings
+        $(document).on('hide.bs.modal', '.modal', function (e) {
+            try {
+                const modalEl = e.target;
+                if (modalEl && document.activeElement && modalEl.contains(document.activeElement)) {
+                    document.activeElement.blur();
+                }
+            } catch (err) {
+                // ignore
+            }
+        });
+
+        // Utility to always close modal and remove backdrop
+        function closeModalAndBackdrop(modalId) {
+            const modalEl = document.getElementById(modalId);
+            if (modalEl) {
+                const instance = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                instance.hide();
+            }
+            // Remove any lingering backdrops
+            $('.modal-backdrop').remove();
+            $('body').removeClass('modal-open');
+            $('body').css('padding-right', '');
+        }
+
+        // Fallback: Remove lingering modal backdrops and reset body state on any click outside modal
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('.modal').length) {
+                $('.modal-backdrop').remove();
+                $('body').removeClass('modal-open');
+                $('body').css('padding-right', '');
+            }
+        });
+    </script>
+}

@@ -1,0 +1,266 @@
+@{
+    ViewData["Title"] = "Dashboard Administrador";
+}
+
+@Html.Raw(@"
+<style>
+    body {
+        background: linear-gradient(135deg, #0a0a0a, #1e1e1e);
+        font-family: 'Segoe UI', sans-serif;
+        color: #e0e0e0;
+    }
+
+    h1 {
+        color: #ffffff;
+        text-shadow: 0 0 8px rgba(255, 255, 255, 0.2);
+    }
+
+    .card {
+        border: none;
+        border-radius: 1rem;
+        background: rgba(30, 30, 30, 0.8);
+        backdrop-filter: blur(6px);
+        color: #e0e0e0;
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .card:hover {
+        transform: translateY(-6px);
+        box-shadow: 0 8px 20px rgba(13, 110, 253, 0.2);
+    }
+
+    .card .card-footer {
+        background: transparent;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .btn-sm {
+        border-radius: 20px;
+        transition: background-color 0.2s ease;
+    }
+
+    .btn-primary, .btn-info, .btn-warning {
+        border: none;
+    }
+
+    .btn-primary:hover,
+    .btn-info:hover,
+    .btn-warning:hover {
+        filter: brightness(1.2);
+    }
+
+    .text-gray-800 {
+        color: #f8f9fa !important;
+    }
+
+    .text-gray-300 {
+        color: #999 !important;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(20px); }
+        to   { opacity: 1; transform: translateY(0);    }
+    }
+
+    .card {
+        animation: fadeIn 0.6s ease forwards;
+    }
+</style>
+")
+
+
+<div class="container-fluid">
+    <h1 class="h3 mb-4 text-gray-800">Dashboard Administrador</h1>
+
+    <div class="row">
+        <!-- Gestión de Parqueadero -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-primary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                Mis Parqueaderos</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">@ViewBag.ParqueaderoNombre</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-parking fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a asp-controller="Parqueaderos" asp-action="Index" class="btn btn-primary btn-sm">Gestionar</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gestión de Trabajadores -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Trabajadores y clientes</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">@ViewBag.TrabajadoresCount</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-users fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a asp-controller="Usuario" asp-action="Index" class="btn btn-info btn-sm">Gestionar</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reportes de Cobro -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                Tarifas</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800"></div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-money-bill-wave fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a asp-controller="Tarifas" asp-action="Index" class="btn btn-warning btn-sm">Ver Tarifas</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Informes (Reports) -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-secondary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-secondary text-uppercase mb-1">
+                                Informes</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">Reportes y Exportes</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-chart-line fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a asp-controller="Reports" asp-action="Index" target="_blank" class="btn btn-secondary btn-sm">Ver Informes</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reportes de reservas -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Reservas</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800"></div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-calendar-check fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a asp-controller="Reserva" asp-action="Index" class="btn btn-info btn-sm">Ver Reservas</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reporte de vehiculos -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Vehiculos</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800"></div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-car fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a asp-controller="Vehiculo" asp-action="Index" class="btn btn-info btn-sm">Ver Vehiculos</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reporte de descuentos -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Descuentos</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800"></div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-newspaper fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a asp-controller="Descuentos" asp-action="Index" class="btn btn-info btn-sm">Ver Descuentos</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reporte planes especiles -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Planes Especiales</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800"></div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-newspaper fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a asp-controller="PlanesEspeciales" asp-action="Index" class="btn btn-info btn-sm">Ver Planes Especiales</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- reporte de cobro y facturacion -->
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Cobro y Facturacion</div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800"></div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-file-invoice-dollar fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a asp-controller="Factura" asp-action="Index" class="btn btn-info btn-sm">Ver Cobros</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div> 

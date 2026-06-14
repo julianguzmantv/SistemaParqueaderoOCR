@@ -1,0 +1,283 @@
+@{
+    ViewData["Title"] = "Reservas";
+}
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 text-gray-800">Reservas</h1>
+        <div>
+            <a asp-action="Crear" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Nueva Reserva
+            </a>
+            <a asp-controller="Dashboard" asp-action="Index" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered" id="reservasTable" width="100%" cellspacing="0">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Vehículo</th>
+                            <th>Usuario</th>
+                            <th>Zona</th>
+                            <th>Hora Entrada</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="cobrarReservaModal" tabindex="-1" aria-labelledby="cobrarReservaModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="cobrarReservaModalLabel">Cobrar Reserva</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>¿Desea cobrar la reserva?</p>
+                <div class="form-group">
+                    <label for="codigoDescuento">Código de descuento</label>
+                    <input type="text" class="form-control" id="codigoDescuento">
+                </div>
+                <div class="form-group">
+                    <label for="enviarCorreo">Enviar correo</label>
+                    <input type="checkbox" class="form-check-input" id="enviarCorreo">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="cobrarReserva()">Cobrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let reservaId = null;
+
+        function setReservaId(id) {
+            reservaId = id;
+        }
+
+        function cobrarReserva() {
+            let codigoDescuento = document.getElementById('codigoDescuento').value;
+            const enviarCorreo = document.getElementById('enviarCorreo').checked;
+            
+            if (codigoDescuento === '') {
+                codigoDescuento = null;
+            }
+
+            console.log(codigoDescuento);
+            console.log(enviarCorreo);
+            
+            $.ajax({
+                url: `/api/Cobros/GenerarCobro/${reservaId}`,
+                type: 'POST',
+                data: JSON.stringify({ codigoDescuento, enviarCorreo }),
+                contentType: 'application/json',
+                success: function() {
+                    Swal.fire(
+                        '¡Cobrado!',
+                        'La reserva ha sido cobrada.',
+                        'success'
+                    ).then(() => {
+                        $('#reservasTable').DataTable().ajax.reload();
+                        const cobrarEl = document.getElementById('cobrarReservaModal');
+                        const instanciaCobrar = bootstrap.Modal.getInstance(cobrarEl) || new bootstrap.Modal(cobrarEl);
+                        instanciaCobrar.hide();
+                        $('#codigoDescuento').val('');
+                        $('#enviarCorreo').prop('checked', false);
+                    });
+                },
+                error: function(xhr) {
+                    let errorMessage = 'Ocurrió un error al cobrar la reserva';
+                    if (xhr.responseJSON && xhr.responseJSON.mensaje) {
+                        errorMessage = xhr.responseJSON.mensaje;
+                    }
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: errorMessage
+                    });
+                }
+            });
+        }
+
+        // Elimina cualquier backdrop huérfano al cerrar cualquier modal
+        $(document).on('hidden.bs.modal', function () {
+            $('.modal-backdrop').remove();
+            $('body').removeClass('modal-open');
+        });
+
+        // Fallback: si el usuario hace clic en el fondo oscuro, también lo elimina
+        $(document).on('click', '.modal-backdrop', function () {
+            $(this).remove();
+            $('body').removeClass('modal-open');
+        });
+
+        $(document).ready(function () {
+            const estadoReserva = {
+                0: 'Activa',
+                1: 'Finalizada',
+                2: 'Cancelada'
+            };
+
+            $('#reservasTable').DataTable({
+                ajax: {
+                    url: '/api/Reservas',
+                    dataSrc: ''
+                },
+                columns: [
+                    { data: 'id' },
+                    { 
+                        data: 'vehiculo',
+                        render: function(data) {
+                            return data ? data.placa : 'N/A';
+                        }
+                    },
+                    { 
+                        data: 'usuario',
+                        render: function(data) {
+                            return data ? data.nombre : 'N/A';
+                        }
+                    },
+                    { 
+                        data: 'zona',
+                        render: function(data) {
+                            return data ? data.nombre : 'N/A';
+                        }
+                    },
+                    { 
+                        data: 'horaEntrada',
+                        render: function(data) {
+                            return data ? new Date(data).toLocaleString() : 'N/A';
+                        }
+                    },
+                    { 
+                        data: 'estado',
+                        render: function(data) {
+                            let badgeClass = 'secondary';
+                            if (data === 0) badgeClass = 'success';
+                            else if (data === 1) badgeClass = 'primary';
+                            else if (data === 2) badgeClass = 'danger';
+                            
+                            return `<span class="badge bg-${badgeClass}">${estadoReserva[data] || 'Desconocido'}</span>`;
+                        }
+                    },
+                    {
+                        data: 'id',
+                        render: function(data, type, row) {
+                            let buttons = `
+                                <div class="btn-group" role="group">`;
+                            
+                            if (row.estado === 0) {
+                                buttons += `
+                                    <button class="btn btn-success btn-sm cobrar-reserva" data-bs-toggle="modal" data-bs-target="#cobrarReservaModal" onclick="setReservaId(${data})">
+                                        <i class="fas fa-flag-checkered"></i>
+                                    </button>`;
+                                buttons += `
+                                        <button type="button" class="btn btn-danger btn-sm cancelar-reserva" data-id="${data}">
+                                            <i class="fas fa-ban"></i>
+                                        </button>
+                                    </div>`;
+                                
+                            }
+                            
+                            return buttons;
+                        }
+                    }
+                ],
+                language: {
+                    url: '//cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
+                }
+            });
+
+            
+
+            $(document).on('click', '.cancelar-reserva', function() {
+                const reservaId = $(this).data('id');
+                
+                Swal.fire({
+                    title: '¿Cancelar reserva?',
+                    text: "¿Está seguro de que desea cancelar esta reserva?",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#3085d6',
+                    cancelButtonColor: '#d33',
+                    confirmButtonText: 'Sí, cancelar',
+                    cancelButtonText: 'Cancelar'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $.ajax({
+                            url: `/api/Reservas/${reservaId}/Cancelar`,
+                            type: 'POST',
+                            success: function() {
+                                Swal.fire(
+                                    '¡Cancelada!',
+                                    'La reserva ha sido cancelada.',
+                                    'success'
+                                ).then(() => {
+                                    		// Cerrar cualquier modal visible de forma segura
+                                    		$('.modal.show').each(function () {
+                                            const inst = bootstrap.Modal.getInstance(this) || new bootstrap.Modal(this);
+                                            inst.hide();
+                                        });
+                                }).then(() => {
+                                    $('#reservasTable').DataTable().ajax.reload();
+                                });
+                            },
+                            error: function(xhr) {
+                                let errorMessage = 'Ocurrió un error al cancelar la reserva';
+                                if (xhr.responseJSON && xhr.responseJSON.mensaje) {
+                                    errorMessage = xhr.responseJSON.mensaje;
+                                }
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Error',
+                                    text: errorMessage
+                                });
+                            }
+                        });
+                    }
+                });
+            });
+
+            // Global AJAX error handler: ensure modals and backdrops are cleaned up
+            $(document).ajaxError(function () {
+                // Hide any shown Bootstrap modals safely
+                $('.modal.show').each(function () {
+                    try {
+                        const inst = bootstrap.Modal.getInstance(this) || new bootstrap.Modal(this);
+                        inst.hide();
+                    } catch (e) {
+                        // fallback: jQuery hide
+                        $(this).modal('hide');
+                    }
+                });
+
+                // Remove any orphan backdrops and body modal-open class
+                $('.modal-backdrop').remove();
+                $('body').removeClass('modal-open');
+            });
+
+            // Periodic cleanup: if backdrop exists but no modal is shown, remove backdrop
+            setInterval(function () {
+                if ($('.modal-backdrop').length > 0 && $('.modal.show').length === 0) {
+                    $('.modal-backdrop').remove();
+                    $('body').removeClass('modal-open');
+                }
+            }, 2000);
+        });
+    </script>
+}

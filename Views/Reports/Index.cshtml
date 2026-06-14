@@ -1,0 +1,152 @@
+@{
+    ViewData["Title"] = "Informes";
+    var parks = ViewBag.Parqueaderos as IEnumerable<dynamic> ?? Enumerable.Empty<dynamic>();
+}
+
+<div class="container mt-3">
+    <h2>Informes</h2>
+
+    <div class="row mb-3">
+        <div class="col-md-3">
+            <label for="parqueaderoId">Parqueadero</label>
+            <select id="parqueaderoId" class="form-control">
+                <option value="0">Todos</option>
+                @foreach (var p in parks)
+                {
+                    <option value="@p.Id">@p.Nombre</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label for="start">Fecha inicio</label>
+            <input id="start" type="date" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <label for="end">Fecha fin</label>
+            <input id="end" type="date" class="form-control" />
+        </div>
+        <div class="col-md-3">
+            <label for="granularity">Granularidad</label>
+            <select id="granularity" class="form-control">
+                <option value="day">Día</option>
+                <option value="week">Semana</option>
+                <option value="month">Mes</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <button id="loadBtn" class="btn btn-primary">Cargar</button>
+        <a id="exportCsv" class="btn btn-outline-secondary" target="_blank">Exportar CSV</a>
+        <a id="exportPdf" class="btn btn-outline-secondary" target="_blank">Exportar PDF</a>
+        <button id="distTypeBtn" class="btn btn-outline-info">Distribución por tipo</button>
+        <a id="exportDistTypeCsv" class="btn btn-outline-secondary" target="_blank">CSV Tipo</a>
+        <a id="exportDistTypePdf" class="btn btn-outline-secondary" target="_blank">PDF Tipo</a>
+        <button id="distZoneBtn" class="btn btn-outline-info">Distribución por zona</button>
+        <a id="exportDistZoneCsv" class="btn btn-outline-secondary" target="_blank">CSV Zona</a>
+        <a id="exportDistZonePdf" class="btn btn-outline-secondary" target="_blank">PDF Zona</a>
+        <button id="dashboardBtn" class="btn btn-outline-success">Dashboard parqueadero</button>
+        <a id="exportDashboardCsv" class="btn btn-outline-secondary" target="_blank">CSV Dashboard</a>
+        <a id="exportDashboardPdf" class="btn btn-outline-secondary" target="_blank">PDF Dashboard</a>
+    </div>
+
+    <div>
+        <canvas id="chart" height="120"></canvas>
+    </div>
+
+    <div class="mt-4">
+        <h5>Ocupación actual</h5>
+        <div id="occupancyBox">--</div>
+    </div>
+
+    <div class="mt-4">
+        <h5>Distribución por Tipo</h5>
+        <div id="distTypeBox">--</div>
+    </div>
+
+    <div class="mt-4">
+        <h5>Distribución por Zona</h5>
+        <div id="distZoneBox">--</div>
+    </div>
+
+    <div class="mt-4">
+        <h5>Dashboard Parqueadero</h5>
+        <div id="dashboardBox">--</div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    const ctx = document.getElementById('chart').getContext('2d');
+    let chart;
+
+    document.getElementById('loadBtn').addEventListener('click', async () => {
+        const park = document.getElementById('parqueaderoId').value;
+        const start = document.getElementById('start').value;
+        const end = document.getElementById('end').value;
+        const gran = document.getElementById('granularity').value;
+        if (!start || !end) { alert('Seleccione rango de fechas'); return; }
+
+        const url = `/Reports/Revenue?parqueaderoId=${park}&start=${start}&end=${end}&granularity=${gran}`;
+        const res = await fetch(url);
+        if (!res.ok) { alert('Error al obtener datos'); return; }
+        const data = await res.json();
+        const labels = data.map(d => d.label);
+        const values = data.map(d => d.value);
+
+        if (chart) chart.destroy();
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{ label: 'Ingresos', data: values, borderColor: '#007bff', tension: 0.2 }]
+            },
+            options: { responsive: true }
+        });
+
+        // occupancy
+        const occRes = await fetch(`/Reports/Occupancy?parqueaderoId=${park}`);
+        if (occRes.ok) {
+            const occ = await occRes.json();
+            document.getElementById('occupancyBox').innerHTML = `<div>Total: ${occ.capacidadTotal} | Ocupados: ${occ.espaciosOcupados} | Disponibles: ${occ.espaciosDisponibles} | % Ocupación: ${occ.porcentajeOcupacion}%</div>`;
+        }
+
+        // update export links
+        document.getElementById('exportCsv').href = `/Reports/ExportCsv?parqueaderoId=${park}&start=${start}&end=${end}&granularity=${gran}`;
+        document.getElementById('exportPdf').href = `/Reports/ExportPdf?parqueaderoId=${park}&start=${start}&end=${end}&granularity=${gran}`;
+    });
+
+    document.getElementById('distTypeBtn').addEventListener('click', async () => {
+        const park = document.getElementById('parqueaderoId').value;
+        const start = document.getElementById('start').value || new Date().toISOString().slice(0,10);
+        const res = await fetch(`/Reports/DistributionByType?parqueaderoId=${park}&date=${start}`);
+        if (!res.ok) { alert('Error al obtener distribución'); return; }
+        const data = await res.json();
+        document.getElementById('distTypeBox').innerHTML = '<ul>' + data.map(d => `<li>${d.tipo}: ${d.cantidad} (${d.porcentajeTotal}%)</li>`).join('') + '</ul>';
+        document.getElementById('exportDistTypeCsv').href = `/Reports/ExportDistributionCsv?parqueaderoId=${park}&date=${start}`;
+        document.getElementById('exportDistTypePdf').href = `/Reports/ExportDistributionPdf?parqueaderoId=${park}&date=${start}`;
+    });
+
+    document.getElementById('distZoneBtn').addEventListener('click', async () => {
+        const park = document.getElementById('parqueaderoId').value;
+        const res = await fetch(`/Reports/DistributionByZone?parqueaderoId=${park}`);
+        if (!res.ok) { alert('Error al obtener distribución por zona'); return; }
+        const data = await res.json();
+        document.getElementById('distZoneBox').innerHTML = '<ul>' + data.map(z => `<li>${z.nombreZona} (Piso ${z.piso}): ${z.vehiculosActuales}/${z.capacidadZona} (${z.porcentajeOcupacion}%)</li>`).join('') + '</ul>';
+        document.getElementById('exportDistZoneCsv').href = `/Reports/ExportZoneCsv?parqueaderoId=${park}`;
+        document.getElementById('exportDistZonePdf').href = `/Reports/ExportZonePdf?parqueaderoId=${park}`;
+    });
+
+    document.getElementById('dashboardBtn').addEventListener('click', async () => {
+        const park = document.getElementById('parqueaderoId').value;
+        const res = await fetch(`/Reports/Dashboard?parqueaderoId=${park}`);
+        if (!res.ok) { alert('Error al obtener dashboard'); return; }
+        const d = await res.json();
+        document.getElementById('dashboardBox').innerHTML = `
+            <div>Total capacidad: ${d.capacidadTotal} | Vehículos: ${d.vehiculosActuales} | % Ocupación: ${d.porcentajeOcupacion}%</div>
+            <div>Ingreso hoy: ${d.ingresoHoy != null ? ('$' + d.ingresoHoy.toLocaleString()) : '$0'} | Reservas activas: ${d.reservasActivas}</div>
+        `;
+        document.getElementById('exportDashboardCsv').href = `/Reports/ExportDashboardCsv?parqueaderoId=${park}`;
+        document.getElementById('exportDashboardPdf').href = `/Reports/ExportDashboardPdf?parqueaderoId=${park}`;
+    });
+</script>

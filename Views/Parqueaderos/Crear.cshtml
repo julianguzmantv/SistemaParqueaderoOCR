@@ -1,0 +1,223 @@
+@using Parqueadero.Models
+@model Parqueadero
+
+@{
+    ViewData["Title"] = "Nuevo Parqueadero";
+}
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 text-gray-800">Nuevo Parqueadero</h1>
+        <a asp-action="Index" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Volver
+        </a>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <form asp-action="Crear" id="crearParqueaderoForm">
+                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                
+                <div class="form-group mb-3">
+                    <label asp-for="Nombre" class="control-label"></label>
+                    <input asp-for="Nombre" class="form-control" />
+                    <span asp-validation-for="Nombre" class="text-danger"></span>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label asp-for="Direccion" class="control-label"></label>
+                    <input asp-for="Direccion" class="form-control" id="direccion" />
+                    <span asp-validation-for="Direccion" class="text-danger"></span>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label class="control-label">Ubicación</label>
+                    <div class="input-group mb-2">
+                        <input type="text" id="searchInput" class="form-control" placeholder="Buscar ubicación...">
+                        <button class="btn btn-outline-secondary" type="button" id="searchButton">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                    <div id="map" style="height: 400px;" class="mb-2"></div>
+                    <small class="text-muted">Haga clic en el mapa para seleccionar la ubicación exacta</small>
+                </div>
+
+                <input type="hidden" asp-for="Latitud" id="latitud" />
+                <input type="hidden" asp-for="Longitud" id="longitud" />
+
+                @if (User.IsInRole("SuperUsuario")) {
+                    <div class="form-group mb-3">
+                        <label asp-for="EmpresaId" class="control-label">Empresa</label>
+                        <select asp-for="EmpresaId" class="form-control" asp-items="ViewBag.Empresas">
+                            <option value="">Seleccione una empresa</option>
+                        </select>
+                        <span asp-validation-for="EmpresaId" class="text-danger"></span>
+                    </div>
+                } else {
+                    var empresaId = User.FindFirst("EmpresaId")?.Value;
+                    if (string.IsNullOrEmpty(empresaId)) {
+                        <div class="text-danger">Error: No se pudo determinar la empresa asociada al usuario.</div>
+                    } else {
+                        <input type="hidden" asp-for="EmpresaId" value="@empresaId">
+                    }
+                }
+
+                <div class="form-group">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script src="https://maps.googleapis.com/maps/api/js?key=@ViewBag.MapsToken&libraries=places"></script>
+    <script>
+        $(document).ready(function () {
+            let map;
+            let marker;
+            let geocoder;
+            let searchBox;
+
+            // Inicializar el mapa
+            function initMap() {
+                const defaultLocation = { lat: 4.5709, lng: -74.2973 }; // Bogotá por defecto
+                map = new google.maps.Map(document.getElementById('map'), {
+                    center: defaultLocation,
+                    zoom: 13
+                });
+
+                geocoder = new google.maps.Geocoder();
+                marker = new google.maps.Marker({
+                    map: map,
+                    draggable: true
+                });
+
+                // Configurar el buscador
+                const searchInput = document.getElementById('searchInput');
+                searchBox = new google.maps.places.SearchBox(searchInput);
+
+                // Evento de búsqueda
+                $('#searchButton').click(function() {
+                    const place = searchBox.getPlaces()[0];
+                    if (place) {
+                        map.setCenter(place.geometry.location);
+                        updateMarker(place.geometry.location);
+                        updateAddress(place.formatted_address);
+                    }
+                });
+
+                // Evento de clic en el mapa
+                map.addListener('click', function(e) {
+                    updateMarker(e.latLng);
+                    geocodeLatLng(e.latLng);
+                });
+
+                // Evento de arrastrar el marcador
+                marker.addListener('dragend', function() {
+                    geocodeLatLng(marker.getPosition());
+                });
+            }
+
+            function updateMarker(latLng) {
+                marker.setPosition(latLng);
+                $('#latitud').val(latLng.lat());
+                $('#longitud').val(latLng.lng());
+            }
+
+            function updateAddress(address) {
+                $('#direccion').val(address);
+            }
+
+            function geocodeLatLng(latLng) {
+                geocoder.geocode({ location: latLng }, function(results, status) {
+                    if (status === 'OK' && results[0]) {
+                        updateAddress(results[0].formatted_address);
+                    }
+                });
+            }
+
+            // Cargar empresas
+            $.get('/api/Empresas', function(empresas) {
+                var select = $('#EmpresaId');
+                select.empty();
+                select.append($('<option></option>').val('').text('Seleccione una empresa'));
+                $.each(empresas, function(index, empresa) {
+                    select.append($('<option></option>').val(empresa.id).text(empresa.nombre));
+                });
+            });
+
+            // Inicializar el mapa
+            initMap();
+
+            $('#crearParqueaderoForm').on('submit', function (e) {
+                e.preventDefault();
+
+                const empresaId = $('#EmpresaId').val();
+                if (!empresaId) {
+                    Swal.fire({
+                        title: 'Error',
+                        text: 'Debe seleccionar una empresa antes de guardar.',
+                        icon: 'error'
+                    });
+                    return;
+                }
+
+                if (!$('#latitud').val() || !$('#longitud').val()) {
+                    Swal.fire({
+                        title: 'Error',
+                        text: 'Por favor seleccione una ubicación en el mapa',
+                        icon: 'error'
+                    });
+                    return;
+                }
+
+                const formData = {
+                    nombre: $('#Nombre').val(),
+                    direccion: $('#direccion').val(),
+                    latitud: parseFloat($('#latitud').val()),
+                    longitud: parseFloat($('#longitud').val()),
+                    empresaId: parseInt(empresaId) || null
+                };
+
+                $.ajax({
+                    url: '/api/Parqueaderos',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(formData),
+                    success: function (result) {
+                        Swal.fire({
+                            title: '¡Éxito!',
+                            text: 'Parqueadero creado correctamente',
+                            icon: 'success'
+                        }).then(() => {
+                            window.location.href = '/Parqueaderos/Index';
+                        });
+                    },
+                    error: function (xhr) {
+                        console.error('Error creating parqueadero', xhr);
+                        var mensaje = 'Ha ocurrido un error al crear el parqueadero';
+                        try {
+                            if (xhr.responseJSON && xhr.responseJSON.mensaje) {
+                                mensaje = xhr.responseJSON.mensaje;
+                            } else if (xhr.responseText) {
+                                var parsed = JSON.parse(xhr.responseText);
+                                if (parsed && parsed.mensaje) mensaje = parsed.mensaje;
+                            }
+                        } catch (e) {
+                            // ignore parse errors
+                        }
+                        Swal.fire({
+                            title: 'Error',
+                            text: mensaje,
+                            icon: 'error'
+                        });
+                    }
+                });
+            });
+        });
+    </script>
+}

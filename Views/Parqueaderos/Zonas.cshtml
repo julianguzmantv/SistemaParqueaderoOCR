@@ -1,0 +1,203 @@
+@model IEnumerable<Zona>
+@{
+    ViewData["Title"] = "Zonas de Parqueo";
+    var parqueaderoId = ViewBag.Id ?? 0;
+    var mapsKey = ViewBag.MapsToken ?? "";
+}
+
+<h2>Zonas de Parqueo</h2>
+
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Ocupación</h5>
+                <p class="mb-1">Ocupados: <span id="count-ocupados">0</span></p>
+                <p class="mb-1">Reservados: <span id="count-reservados">0</span></p>
+                <p class="mb-1">Disponibles: <span id="count-disponibles">0</span></p>
+                <div class="mt-2">
+                    <small>Leyenda:</small>
+                    <div><span class="zona-btn btn btn-success btn-sm disabled" style="pointer-events:none;width:24px;height:24px;padding:0;"></span> Disponible</div>
+                    <div><span class="zona-btn btn btn-danger btn-sm disabled" style="pointer-events:none;width:24px;height:24px;padding:0;"></span> Ocupado</div>
+                    <div><span class="zona-btn btn btn-primary btn-sm disabled" style="pointer-events:none;width:24px;height:24px;padding:0;background-color:#003366;border-color:#003366;"></span> Reservado</div>
+                    <div><span class="zona-btn btn btn-info btn-sm disabled" style="pointer-events:none;width:24px;height:24px;padding:0;background-color:#5bc0de;border-color:#5bc0de;"></span> Inválido</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div id="zonas-matrix" class="d-flex flex-wrap gap-2" style="min-height: 200px;"></div>
+        <div id="map" style="height: 300px; width: 100%;margin-top:16px;"></div>
+    </div>
+</div>
+
+
+<!-- Modal para info de zona -->
+<div class="modal fade" id="zonaInfoModal" tabindex="-1" aria-labelledby="zonaInfoModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="zonaInfoModalLabel">Información de Zona</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" id="zonaInfoBody">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://maps.googleapis.com/maps/api/js?key=@mapsKey"></script>
+    <script>
+        (function() {
+            // The server may render a parqueaderoId via ViewBag (when Zonas is rendered standalone).
+            // When Zonas is included as a partial (e.g. inside Index), the selected parqueadero
+            // id is provided dynamically via `window.currentParqueaderoId`. Use that as fallback.
+            const serverParqueaderoId = @parqueaderoId;
+            const parqueaderoId = (serverParqueaderoId && serverParqueaderoId !== 0) ? serverParqueaderoId : (window.currentParqueaderoId || 0);
+
+            if (!parqueaderoId || parqueaderoId === 0) {
+                console.warn('Parqueadero id no proporcionado en la vista. Asigne un parqueadero o abra la gestión desde la lista.');
+            }
+
+            let map;
+            const markers = [];
+
+            function createIcon(color) {
+                // Use Google's marker icons by color
+                const colorName = color === 'red' ? 'red' : (color === 'orange' ? 'orange' : 'green');
+                return `https://maps.google.com/mapfiles/ms/icons/${colorName}-dot.png`;
+            }
+
+            function initMap() {
+                map = new google.maps.Map(document.getElementById('map'), {
+                    zoom: 16,
+                    center: { lat: -34.397, lng: 150.644 }
+                });
+            }
+
+            function clearMarkers() {
+                markers.forEach(m => m.setMap(null));
+                markers.length = 0;
+            }
+
+            function addMarker(zona) {
+                const pos = { lat: parseFloat(zona.Latitud), lng: parseFloat(zona.Longitud) };
+                let color = 'green';
+                if (zona.Estado === 'Ocupada') color = 'red';
+                else if (zona.Estado === 'Reservada') color = 'orange';
+
+                const marker = new google.maps.Marker({
+                    position: pos,
+                    map: map,
+                    title: zona.Nombre,
+                    icon: createIcon(color)
+                });
+
+                const info = new google.maps.InfoWindow({ content: `<strong>${zona.Nombre}</strong><br/>Estado: ${zona.Estado}` });
+                marker.addListener('click', () => info.open(map, marker));
+                markers.push(marker);
+                return marker;
+            }
+
+            async function fetchOcupacion() {
+                try {
+                    const resp = await fetch(`/api/parqueaderos/${parqueaderoId}/ocupacion`);
+                    if (!resp.ok) {
+                        console.error('No se pudo obtener ocupación', resp.status);
+                        return null;
+                    }
+                    return await resp.json();
+                } catch (err) {
+                    console.error(err);
+                    return null;
+                }
+            }
+
+            async function fetchZonas(estado) {
+                try {
+                    const qs = estado ? `?estado=${estado}` : '';
+                    const resp = await fetch(`/api/parqueaderos/${parqueaderoId}/zonas${qs}`);
+                    if (!resp.ok) return [];
+                    return await resp.json();
+                } catch (err) {
+                    console.error(err);
+                    return [];
+                }
+            }
+
+            function renderMatrix(zonas) {
+                        const container = document.getElementById('zonas-matrix');
+                        container.innerHTML = '';
+                        // Create a grid container
+                        const grid = document.createElement('div');
+                        grid.className = 'zonas-grid d-flex flex-wrap';
+                        zonas.forEach(z => {
+                            const square = document.createElement('div');
+                            square.className = 'zona-square';
+                            // determine color
+                            let bg = '#28a745'; // default green = disponible
+                            if (z.Estado === 'Ocupada') bg = '#dc3545';
+                            else if (z.Estado === 'Reservada') bg = '#0d6efd';
+                            else if (z.Estado === 'Inválida') bg = '#5bc0de';
+                            square.style.backgroundColor = bg;
+                            square.title = `${z.Nombre} — Estado: ${z.Estado}`;
+                            square.onclick = () => showZonaInfo(z);
+                            grid.appendChild(square);
+                        });
+                        container.appendChild(grid);
+            }
+
+            function showZonaInfo(zona) {
+                const body = document.getElementById('zonaInfoBody');
+                body.innerHTML = `<strong>Zona:</strong> ${zona.Nombre}<br/><strong>Estado:</strong> ${zona.Estado}<br/><strong>Piso:</strong> ${zona.PisoId}<br/><strong>Latitud:</strong> ${zona.Latitud}<br/><strong>Longitud:</strong> ${zona.Longitud}`;
+                const modal = new bootstrap.Modal(document.getElementById('zonaInfoModal'));
+                modal.show();
+            }
+
+            async function refresh() {
+                if (!parqueaderoId || parqueaderoId === 0) return;
+                const occ = await fetchOcupacion();
+                if (!occ) return;
+
+                document.getElementById('count-ocupados').textContent = occ.Ocupados ?? 0;
+                document.getElementById('count-reservados').textContent = occ.Reservados ?? 0;
+                document.getElementById('count-disponibles').textContent = occ.Disponibles ?? 0;
+
+                clearMarkers();
+                // Add all zones markers
+                occ.Zonas.forEach(z => addMarker(z));
+
+                renderMatrix(occ.Zonas);
+
+                // Fit bounds
+                const bounds = new google.maps.LatLngBounds();
+                markers.forEach(m => bounds.extend(m.getPosition()));
+                if (!bounds.isEmpty()) map.fitBounds(bounds);
+            }
+
+            // Initialize
+            initMap();
+            // Initial load
+            refresh();
+            // Refresh every 20 seconds
+            setInterval(refresh, 20000);
+        })();
+    </script>
+    <style>
+        .zonas-grid { gap: 6px; }
+        .zona-square {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            box-shadow: 0 0 0 2px rgba(0,0,0,0.08) inset, 0 1px 2px rgba(0,0,0,0.1);
+            margin: 4px;
+            cursor: pointer;
+            border: 2px solid rgba(0,0,0,0.06);
+        }
+    </style>
+}

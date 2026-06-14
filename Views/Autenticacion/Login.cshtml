@@ -1,0 +1,29 @@
+@{
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = "Login";
+}
+
+<div class="d-flex justify-content-center align-items-center vh-100 bg-dark">
+    <div class="card shadow-lg border-0 rounded-4 bg-secondary bg-opacity-25 login-card" style="width: 380px;">
+        <div class="card-body p-4">
+            <h3 class="text-center text-light mb-4">Iniciar sesión</h3>
+            <form method="post" asp-controller="Autenticacion" asp-action="Login">
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert alert-danger text-center" role="alert">
+                        @ViewBag.Error
+                    </div>
+                }
+                <div class="mb-3">
+                    <label for="email" class="form-label text-light">Correo electrónico</label>
+                    <input type="email" class="form-control bg-dark text-light border-secondary" id="email" name="email" required>
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label text-light">Contraseña</label>
+                    <input type="password" class="form-control bg-dark text-light border-secondary" id="password" name="password" required>
+                </div>
+                <button type="submit" class="btn btn-outline-light w-100 mt-3 py-2">Ingresar</button>
+            </form>
+        </div>
+    </div>
+</div>
